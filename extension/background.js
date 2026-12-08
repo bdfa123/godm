@@ -14,9 +14,9 @@ const HOST_RECHECK_MS = 60000;
 const HANDBACK_TTL_MS = 120000;
 const NOTIFY_COOLDOWN_MS = 60000;
 
-// The smallest download with no extension at all that is taken over; see
+// The smallest download that is taken over whatever its type; see
 // shouldTakeOver.
-const NO_EXTENSION_MIN_BYTES = 100 * 1024 * 1024;
+const LARGE_MIN_BYTES = 100 * 1024 * 1024;
 
 // A confirmation dialog that has been sitting this long was forgotten about.
 const CONFIRM_TTL_MS = 24 * 60 * 60 * 1000;
@@ -206,6 +206,14 @@ function shouldTakeOver(item, cfg) {
 
   if (cfg.takeAll) return null;
 
+  // A large download is worth managing whatever it is. A file host may name a
+  // film by its hash and serve it as plain bytes, and godm then names it by
+  // what it holds; a game's 70 GB levels.rpf is of a type no list thinks of. A
+  // small one goes by the list: off it, it is more often something a site made
+  // up on the spot, an export or a report, than a download to manage. A size
+  // the browser does not know yet (0) is no size at all.
+  if (item.totalBytes >= LARGE_MIN_BYTES) return null;
+
   const allowed = new Set(
     cfg.extensions.split(/[\s,]+/).map((s) => s.trim().toLowerCase().replace(/^\./, "")).filter(Boolean)
   );
@@ -213,12 +221,6 @@ function shouldTakeOver(item, cfg) {
     extensionOf(item.filename) ||
     extensionOf(pathOf(item.url)) ||
     extensionOf(pathOf(url));
-  // A name with no extension at all says nothing about what the file is. A
-  // large one is still worth taking: a file host may name a film by its hash
-  // and serve it as plain bytes, and godm then names it by what it holds. A
-  // small one stays with the browser; it is more often something a site made
-  // up on the spot, an export or a report, than a download to manage.
-  if (!ext && item.totalBytes >= NO_EXTENSION_MIN_BYTES) return null;
   if (!allowed.has(ext)) return "extension not in list (" + (ext || "none") + ")";
 
   return null; // take it

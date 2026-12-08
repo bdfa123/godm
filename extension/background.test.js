@@ -942,6 +942,40 @@ test("a large download with no extension at all is taken over, a small one or on
   }
 });
 
+// ---------- a large download of a type off the list ----------
+
+// A game's data file, of a type no list thinks of.
+const GAME_DATA = Object.assign({}, HASHED, {
+  id: 22,
+  filename: "C:\\Users\\me\\Downloads\\levels.rpf",
+  totalBytes: 76155065056
+});
+
+test("a large download is taken over whatever its type, a small one off the list is not", async () => {
+  const big = start({ settings: { confirmDownload: false } });
+  await big.download(GAME_DATA);
+  assert.deepEqual(big.seen.cancelled, [GAME_DATA.id]);
+  assert.equal(downloads(big)[0].filename, "levels.rpf");
+
+  for (const totalBytes of [100 * 1024 * 1024 - 1, 0]) {
+    const w = start({ settings: { confirmDownload: false } });
+    await w.download(Object.assign({}, GAME_DATA, { totalBytes }));
+    assert.deepEqual(w.seen.cancelled, [], "size " + totalBytes);
+    assert.deepEqual(w.seen.host, [], "godm is not even asked");
+  }
+});
+
+test("a large download still asks first, and a blocked site still keeps it", async () => {
+  const asked = start();
+  await asked.download(GAME_DATA);
+  assert.equal(asked.seen.windows.length, 1, "the dialog opens, as for any download");
+
+  const blocked = start({ settings: { confirmDownload: false, blocklist: "files.test" } });
+  await blocked.download(GAME_DATA);
+  assert.deepEqual(blocked.seen.cancelled, []);
+  assert.deepEqual(blocked.seen.host, []);
+});
+
 test("a dot in a folder's name is no extension", async () => {
   const dotted = { filename: "C:\\Users\\john.doe\\Downloads\\A63FC880ABF65C1D80CF37F769B2224320A7FF88", url: "https://files.test/v1.2/get", finalUrl: "https://files.test/v1.2/get" };
   const w = start({ settings: { confirmDownload: false } });
