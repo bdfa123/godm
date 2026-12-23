@@ -373,7 +373,8 @@ notes*).
 | `godm mcp` | Serve the Model Context Protocol on stdin and stdout, for Claude (see below). |
 
 `godm get` flags: `-o <dir>`, `-n <connections>`, `-H "Name: value"` (repeatable),
-`--name <filename>`. `godm daemon` flags: `-port`, `-o`, `-parallel`.
+`--name <filename>`, `-refresh` (continue a partial download from a new link to
+the same file, matched by name and size). `godm daemon` flags: `-port`, `-o`, `-parallel`.
 
 ## Let Claude drive it (MCP)
 

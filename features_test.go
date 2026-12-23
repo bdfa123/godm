@@ -302,6 +302,44 @@ func TestExpiredLinkKeepsProgressAndRefreshContinues(t *testing.T) {
 	}
 }
 
+// godm get -refresh does the same from the command line, where the new link
+// would otherwise start a second, numbered file beside the partial one.
+func TestGetRefreshContinuesFromANewLink(t *testing.T) {
+	payload := makePayload(2 << 20)
+	h := newExpiringServer(payload, 700<<10)
+	srv := httptest.NewServer(h)
+	defer srv.Close()
+	dir := t.TempDir()
+
+	_, err := Download(context.Background(), Options{
+		URL: srv.URL + "/f?t=old", OutDir: dir, Connections: 4, MinSplit: 4 << 10, MaxRetries: 3,
+	})
+	var expired *LinkExpiredError
+	if !errors.As(err, &expired) {
+		t.Fatalf("want LinkExpiredError once the link dies, got %v", err)
+	}
+	st, ok := loadState(filepath.Join(dir, "movie.bin"))
+	if !ok {
+		t.Fatal("no sidecar to continue from")
+	}
+
+	// Before the URL, so that the flag must not swallow it as its value.
+	if err := cmdGet([]string{"-refresh", srv.URL + "/f?t=new", "-o", dir, "-name", "movie.bin"}); err != nil {
+		t.Fatalf("get -refresh failed: %v", err)
+	}
+	files, _ := os.ReadDir(dir)
+	if len(files) != 1 || files[0].Name() != "movie.bin" {
+		t.Fatalf("want only the finished movie.bin, got %v", files)
+	}
+	got, _ := os.ReadFile(filepath.Join(dir, "movie.bin"))
+	if sum(got) != sum(payload) {
+		t.Fatal("file assembled from two links does not match the source")
+	}
+	if bad := h.refetchedSaved("new", st); len(bad) > 0 {
+		t.Errorf("the new link was asked for bytes already on disk:\n%s", strings.Join(bad, "\n"))
+	}
+}
+
 // When a link dies, connections already receiving a valid response should
 // finish their range instead of being cut, so the refresh has less to fetch.
 func TestLinkExpiryLetsInFlightConnectionsFinish(t *testing.T) {

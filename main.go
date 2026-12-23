@@ -95,7 +95,9 @@ func usage() {
 	fmt.Print(`godm ` + version + ` - segmented download manager with browser takeover
 
   godm get <url> [-o dir] [-n conns] [-H "Name: value"] [--name file]
-      Download one URL directly. Resumes automatically if interrupted.
+      [-refresh]
+      Download one URL directly. Resumes automatically if interrupted;
+      -refresh does so from a new link to the same file.
 
   godm daemon [-port 16801] [-o dir] [-parallel 3]
       Run the background service that owns all transfers.
@@ -121,6 +123,7 @@ func cmdGet(args []string) error {
 	outDir := fs.String("o", defaultDownloadDir(), "output directory")
 	conns := fs.Int("n", 8, "number of connections")
 	name := fs.String("name", "", "override filename")
+	refresh := fs.Bool("refresh", false, "resume saved progress from a different link to the same file (matched by size)")
 	headers := headerFlag{}
 	fs.Var(headers, "H", "extra request header, repeatable")
 
@@ -147,6 +150,7 @@ func cmdGet(args []string) error {
 		OutDir:      *outDir,
 		Filename:    *name,
 		Connections: *conns,
+		Refresh:     *refresh,
 		OnProgress: func(p Progress) {
 			line := renderProgress(p.Received, p.Total, time.Since(start))
 			if len(p.Segments) > 1 {
